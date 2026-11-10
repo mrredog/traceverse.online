@@ -24,6 +24,9 @@ export const Route = createFileRoute("/search")({
       },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+    q: typeof s.q === "string" ? s.q : undefined,
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogueQueryOptions),
   component: SearchPage,
 });
@@ -38,7 +41,8 @@ const examples = [
 
 function SearchPage() {
   const { books, authors, communities } = useCatalogue();
-  const [q, setQ] = useState("");
+  const { q: initialQ } = Route.useSearch();
+  const [q, setQ] = useState(initialQ ?? "");
   const term = q.trim().toLowerCase();
 
   const results = useMemo(() => {

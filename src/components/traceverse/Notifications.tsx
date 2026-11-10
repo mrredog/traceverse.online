@@ -61,11 +61,11 @@ export function NotificationsBell() {
         type="button"
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         onClick={() => (user ? setOpen(true) : void navigate({ to: "/auth" }))}
-        className="relative grid size-9 place-items-center rounded-xl bg-secondary/60 text-muted-foreground transition-colors hover:text-foreground"
+        className="relative grid size-11 place-items-center rounded-full border border-border bg-secondary/50 text-foreground transition-all active:scale-95 hover:border-primary/50"
       >
-        <Bell className="size-4" />
+        <Bell className="size-[1.15rem]" />
         {unread > 0 ? (
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
+          <span className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-pink-500 ring-2 ring-background" />
         ) : null}
       </button>
 
