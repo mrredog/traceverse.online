@@ -28,9 +28,6 @@ export const Route = createFileRoute("/library")({
       },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { shelf?: string } => ({
-    shelf: typeof s.shelf === "string" ? s.shelf : undefined,
-  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogueQueryOptions),
   component: LibraryPage,
 });
@@ -40,10 +37,7 @@ const shelves = ["Reading", "Saved", "Finished"] as const;
 function LibraryPage() {
   const { books } = useCatalogue();
   const lib = useMyLibrary();
-  const { shelf: shelfParam } = Route.useSearch();
-  const [shelf, setShelf] = useState<(typeof shelves)[number]>(
-    shelfParam === "saved" ? "Saved" : shelfParam === "finished" ? "Finished" : "Reading",
-  );
+  const [shelf, setShelf] = useState<(typeof shelves)[number]>("Reading");
   const [genre, setGenre] = useState<string | null>(null);
 
   const shelfBooks =

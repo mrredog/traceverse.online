@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 type Theme = "light" | "dark";
 
 /** Runs before hydration (inlined in the document head) so there is no flash of the wrong theme. */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem("tv-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}var r=document.documentElement;r.classList.toggle("light",t==="light");r.classList.toggle("dark",t==="dark");r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?"#faf8fd":"#05030b")}catch(e){}})()`;
+export const themeInitScript = `(function(){try{var t=localStorage.getItem("tv-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}var r=document.documentElement;r.classList.toggle("light",t==="light");r.classList.toggle("dark",t==="dark");r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?"#faf8fd":"#120c1c")}catch(e){}})()`;
 
 function apply(t: Theme) {
   const r = document.documentElement;
@@ -13,7 +13,7 @@ function apply(t: Theme) {
   r.style.colorScheme = t;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", t === "light" ? "#faf8fd" : "#05030b");
+    ?.setAttribute("content", t === "light" ? "#faf8fd" : "#120c1c");
 }
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
