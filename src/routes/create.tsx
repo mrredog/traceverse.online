@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Mic,
   PenLine,
+  Theater,
   ScrollText,
   Sparkles,
   UploadCloud,
@@ -46,6 +47,7 @@ const kinds = [
   { icon: PenLine, label: "Story" },
   { icon: ImageIcon, label: "Comic" },
   { icon: ScrollText, label: "Poem" },
+  { icon: Theater, label: "Play" },
   { icon: FileText, label: "Article" },
   { icon: VenetianMask, label: "Confession" },
   { icon: Headphones, label: "Audiobook" },
@@ -63,6 +65,10 @@ const pipeline = [
 
 function CreatePage() {
   const [kind, setKind] = useState("Book");
+  const [mode, setMode] = useState<"file" | "paste">("file");
+  const [title, setTitle] = useState("");
+  const [pasted, setPasted] = useState("");
+  const form = kind === "Poem" ? "poetry" : kind === "Play" ? "play" : "prose";
   const [status, setStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -96,33 +102,51 @@ function CreatePage() {
       xhr.send(file);
     });
 
-  const onFile = async (file: File) => {
+  const onFile = async (file: File | null) => {
     if (!user) {
       navigate({ to: "/auth" });
       return;
     }
+    const finalTitle = title.trim() || (file ? file.name.replace(/\.[^.]+$/, "") : "");
+    if (!finalTitle) {
+      setStatus("Add a title for your work first.");
+      return;
+    }
+    if (!file && pasted.trim().length < 50) {
+      setStatus("Paste at least a few lines of text.");
+      return;
+    }
     setBusy(true);
     setProgress(0);
-    setStatus(`UPLOADING · storing ${file.name} securely…`);
+    setStatus(file ? `UPLOADING · storing ${file.name} securely…` : "PROCESSING · reading your text…");
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error("Please sign in again.");
-
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const path = `${user.id}/${Date.now()}-${safe}`;
-      await uploadWithProgress(file, path, token);
+      let path: string | undefined;
+      if (file) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) throw new Error("Please sign in again.");
+        const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        path = `${user.id}/${Date.now()}-${safe}`;
+        await uploadWithProgress(file, path, token);
+      }
 
       setProgress(100);
-      setStatus("PROCESSING · extracting text and detecting chapters…");
+      setStatus(
+        form === "poetry"
+          ? "PROCESSING · finding each poem and keeping every line break…"
+          : form === "play"
+            ? "PROCESSING · finding acts, scenes and speakers…"
+            : "PROCESSING · extracting text and detecting preface and chapters…",
+      );
       const res = await run({
         data: {
-          path,
-          filename: file.name,
-          mime: file.type,
-          sizeBytes: file.size,
-          title: file.name.replace(/\.[^.]+$/, ""),
+          ...(path ? { path } : { pasteText: pasted }),
+          filename: file?.name ?? "pasted-text.txt",
+          mime: file?.type ?? "text/plain",
+          sizeBytes: file?.size ?? pasted.length,
+          title: finalTitle,
           kind: kind.toLowerCase(),
+          form,
         },
       });
       await qc.invalidateQueries({ queryKey: ["catalogue"] });
@@ -148,7 +172,7 @@ function CreatePage() {
         </p>
       </section>
 
-      <section className="mt-5 grid grid-cols-4 gap-2 px-4">
+      <section className="mt-5 grid grid-cols-3 gap-2 px-4 sm:grid-cols-5">
         {kinds.map((k) => (
           <button
             key={k.label}
@@ -173,29 +197,87 @@ function CreatePage() {
             <UploadCloud className="size-6" />
           </span>
           <p className="font-display text-base font-semibold">Import Studio</p>
-          <p className="max-w-sm text-xs text-muted-foreground">
-            Drop a PDF, EPUB, DOCX, TXT, Markdown or HTML file. TraceVerse keeps the original safe
-            and builds a responsive native edition your readers actually read.
-          </p>
           <input
-            ref={inputRef}
-            type="file"
-            className="hidden"
-            accept=".pdf,.epub,.docx,.txt,.md,.markdown,.html,.htm"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void onFile(f);
-            }}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={`Title of your ${kind.toLowerCase()}`}
+            aria-label="Title"
+            className="h-11 w-full max-w-sm rounded-2xl border border-border bg-background/60 px-4 text-center text-sm outline-none focus:border-primary"
           />
-          <Button
-            className="rounded-2xl"
-            disabled={busy}
-            onClick={() => inputRef.current?.click()}
-          >
-            {busy ? "Working…" : "Choose a file"}
-          </Button>
-          {status ? <p className="text-[11px] text-primary">{status}</p> : null}
+          <div role="tablist" className="flex rounded-full bg-secondary/60 p-1 text-xs">
+            {(["file", "paste"] as const).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={cn(
+                  "rounded-full px-4 py-1.5 font-medium transition-colors",
+                  mode === m ? "trace-gradient text-primary-foreground" : "text-muted-foreground",
+                )}
+              >
+                {m === "file" ? "Upload a file" : "Paste text"}
+              </button>
+            ))}
+          </div>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            {form === "poetry"
+              ? "Each poem becomes its own page. Line breaks and stanzas are kept exactly as you wrote them."
+              : form === "play"
+                ? "Acts and scenes become sections, with speaker names and stage directions styled."
+                : "We find the preface, chapters and epilogue and build a clean, numbered, responsive edition."}{" "}
+            TraceVerse also saves the text so Trace AI can answer readers' questions about it.
+          </p>
+          {mode === "file" ? (
+            <>
+              <input
+                ref={inputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.epub,.docx,.txt,.md,.markdown,.html,.htm"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void onFile(f);
+                }}
+              />
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f && !busy) void onFile(f);
+                }}
+                className="w-full max-w-sm rounded-2xl border border-dashed border-primary/40 p-4 text-xs text-muted-foreground"
+              >
+                Drop a PDF, EPUB, DOCX, TXT, Markdown or HTML file here
+              </div>
+              <Button className="rounded-2xl" disabled={busy} onClick={() => inputRef.current?.click()}>
+                {busy ? "Working…" : "Choose a file"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <textarea
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                rows={9}
+                placeholder={form === "poetry" ? "Paste your poems. Put each title on its own line, then the stanzas." : "Paste your text here…"}
+                aria-label="Your text"
+                className="w-full rounded-2xl border border-border bg-background/60 p-3 text-left text-sm outline-none focus:border-primary"
+              />
+              <Button className="rounded-2xl" disabled={busy} onClick={() => void onFile(null)}>
+                {busy ? "Working…" : "Create my edition"}
+              </Button>
+            </>
+          )}
+          {busy && progress > 0 && progress < 100 ? (
+            <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-secondary">
+              <div className="h-full trace-gradient transition-[width]" style={{ width: `${progress}%` }} />
+            </div>
+          ) : null}
+          {status ? <p role="status" className="text-[11px] text-primary">{status}</p> : null}
           <p className="text-[11px] text-muted-foreground">
             You confirm you hold the rights to publish this work.
           </p>
@@ -228,7 +310,7 @@ function CreatePage() {
             <Sparkles className="size-4 text-primary" /> Trace AI Creator Studio
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Titles, descriptions, covers, translation, readability, age-rating suggestions — every
+            Ask Trace AI to design your cover on the next screen. Titles, descriptions, translation, readability, age-rating suggestions — every
             suggestion stays editable. You stay in control.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

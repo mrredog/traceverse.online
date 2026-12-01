@@ -92,7 +92,10 @@ interface ReaderPageData {
 function cleanParagraphs(raw: string[], chapterTitle: string): string[] {
   const out: string[] = [];
   for (const r of raw) {
-    const t = r.replace(/\s+/g, " ").trim();
+    // Poems keep their line breaks; prose collapses layout whitespace.
+    const t = r.includes("\n")
+      ? r.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n")
+      : r.replace(/\s+/g, " ").trim();
     if (!t) continue;
     if (out.length === 0 && t.toLowerCase() === chapterTitle.trim().toLowerCase()) continue;
     out.push(t);
@@ -102,6 +105,7 @@ function cleanParagraphs(raw: string[], chapterTitle: string): string[] {
 
 /** Split a long paragraph at sentence boundaries so pages stay balanced. */
 function splitLong(p: string): string[] {
+  if (p.includes("\n")) return [p];
   const words = p.split(" ");
   if (words.length <= WORDS_PER_PAGE) return [p];
   const sentences = p.match(/[^.!?]+[.!?]+["')\]]*\s*|.+$/g) ?? [p];
@@ -120,7 +124,7 @@ function splitLong(p: string): string[] {
 
 const SECTION_LABELS: Record<string, string> = {
   front: "Front Matter", dedication: "Dedication", epigraph: "Epigraph", preface: "Preface",
-  introduction: "Introduction", prologue: "Prologue", part: "Part", epilogue: "Epilogue",
+  introduction: "Introduction", prologue: "Prologue", part: "Part", poem: "Poem", act: "Act", epilogue: "Epilogue",
   afterword: "Afterword", endnotes: "Ending Matter",
 };
 
@@ -495,7 +499,9 @@ function ReaderPage() {
                   key={i}
                   className={cn(
                     "mb-5",
-                    current.first && i === 0
+                    p.includes("\n")
+                      ? "whitespace-pre-line"
+                      : current.first && i === 0
                       ? "first-letter:float-left first-letter:mr-2 first-letter:font-display first-letter:text-[3.2em] first-letter:leading-[0.9] first-letter:text-primary"
                       : i > 0 && "indent-6",
                   )}
@@ -545,6 +551,7 @@ function ReaderPage() {
         >
           <div className="glass flex items-center gap-1 rounded-full p-1 shadow-float">
             <TraceAIPanel
+              bookId={book.id}
               task="explain"
               passage={selected}
               context={`${book.title}${current ? ` · ${current.label}` : ""} (selected passage)`}
@@ -592,6 +599,7 @@ function ReaderPage() {
             )}
           </Button>
           <TraceAIPanel
+            bookId={book.id}
             context={`${book.title}${current ? ` · ${current.label}` : ""}`}
             suggestions={[
               "Summarise this chapter",

@@ -22,6 +22,8 @@ export interface TraceAIInput {
   /** Target language for translate tasks. */
   language?: string;
   contextRef?: string;
+  /** When set, answers are grounded in the stored text of this book (published, or your own). */
+  bookId?: string;
 }
 
 export interface TraceAIResult {
@@ -101,8 +103,49 @@ export const askTraceAI = createServerFn({ method: "POST" })
       }
     }
 
+    // Ground the answer in the book's stored text when a book is given.
+    let grounding = "";
+    if (data.bookId) {
+      try {
+        const { data: book } = await supabaseAdmin
+          .from("books")
+          .select("status, owner_id, title")
+          .eq("id", data.bookId)
+          .maybeSingle();
+        if (book && (book.status === "published" || (userId && book.owner_id === userId))) {
+          const terms = [...new Set((data.prompt.toLowerCase().match(/[\p{L}\p{N}']{4,}/gu) ?? []))].slice(0, 12);
+          let passages: { heading: string; content: string }[] = [];
+          if (terms.length) {
+            const { data: hits } = await supabaseAdmin.rpc("search_book_knowledge", {
+              p_book_id: data.bookId,
+              p_query: terms.join(" or "),
+              p_limit: 6,
+            });
+            passages = hits ?? [];
+          }
+          if (!passages.length) {
+            const { data: first } = await supabaseAdmin
+              .from("book_knowledge")
+              .select("heading, content")
+              .eq("book_id", data.bookId)
+              .order("chapter_idx")
+              .order("chunk_idx")
+              .limit(4);
+            passages = first ?? [];
+          }
+          if (passages.length) {
+            grounding = `Excerpts from "${book.title}" (answer from these; if they do not contain the answer, say so):\n` +
+              passages.map((p) => `[${p.heading}]\n${p.content}`).join("\n---\n");
+          }
+        }
+      } catch (err) {
+        console.error("[trace-ai] grounding failed", err);
+      }
+    }
+
     const model = process.env["AI_MODEL"] || "google/gemini-2.5-flash";
     const parts = [
+      grounding.slice(0, 9000),
       data.context ? `Context: ${data.context}` : "",
       data.language ? `Target language: ${data.language}` : "",
       data.passage ? `Passage:\n"""${data.passage.slice(0, 6000)}"""` : "",

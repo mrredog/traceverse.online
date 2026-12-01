@@ -26,6 +26,7 @@ export function TraceAIPanel({
   task = "chat",
   passage,
   contextRef,
+  bookId,
 }: {
   context: string;
   suggestions: string[];
@@ -33,6 +34,8 @@ export function TraceAIPanel({
   task?: TraceAITask;
   passage?: string;
   contextRef?: string;
+  /** Ground answers in this book's stored text. */
+  bookId?: string;
 }) {
   const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
   const [value, setValue] = useState("");
@@ -58,6 +61,7 @@ export function TraceAIPanel({
           context,
           ...(passage ? { passage } : {}),
           ...(contextRef ? { contextRef } : {}),
+          ...(bookId ? { bookId } : {}),
         },
       });
       setMessages((m) => [...m, { role: "ai", text: res.text }]);

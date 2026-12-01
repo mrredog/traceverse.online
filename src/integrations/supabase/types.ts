@@ -152,6 +152,7 @@ export type Database = {
           created_at: string
           followers: number
           genre: string
+          form: string
           hue: number
           id: string
           kind: Database["public"]["Enums"]["content_kind"]
@@ -181,6 +182,7 @@ export type Database = {
           created_at?: string
           followers?: number
           genre?: string
+          form?: string
           hue?: number
           id: string
           kind?: Database["public"]["Enums"]["content_kind"]
@@ -210,6 +212,7 @@ export type Database = {
           created_at?: string
           followers?: number
           genre?: string
+          form?: string
           hue?: number
           id?: string
           kind?: Database["public"]["Enums"]["content_kind"]
@@ -246,6 +249,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      book_knowledge: {
+        Row: {
+          book_id: string
+          chapter_idx: number
+          chunk_idx: number
+          content: string
+          created_at: string
+          heading: string
+          id: number
+        }
+        Insert: {
+          book_id: string
+          chapter_idx: number
+          chunk_idx: number
+          content: string
+          created_at?: string
+          heading?: string
+          id?: number
+        }
+        Update: {
+          book_id?: string
+          chapter_idx?: number
+          chunk_idx?: number
+          content?: string
+          created_at?: string
+          heading?: string
+          id?: number
+        }
+        Relationships: []
       }
       chapters: {
         Row: {
@@ -854,6 +887,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      search_book_knowledge: {
+        Args: { p_book_id: string; p_query: string; p_limit?: number }
+        Returns: {
+          chapter_idx: number
+          chunk_idx: number
+          heading: string
+          content: string
+          rank: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

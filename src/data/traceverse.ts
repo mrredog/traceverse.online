@@ -34,7 +34,7 @@ export interface Author {
 
 export type SectionKind =
   | "front" | "dedication" | "epigraph" | "preface" | "introduction" | "prologue"
-  | "part" | "chapter" | "epilogue" | "afterword" | "endnotes";
+  | "part" | "chapter" | "poem" | "act" | "epilogue" | "afterword" | "endnotes";
 
 export interface Chapter {
   /** Semantic role in the book's structure (defaults to "chapter"). */

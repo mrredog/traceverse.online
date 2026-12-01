@@ -2,8 +2,20 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+type BookForm = "prose" | "poetry" | "play";
+
+function formForKind(form: string, kind: string): BookForm {
+  if (form === "poetry" || form === "play" || form === "prose") return form;
+  return kind === "poem" ? "poetry" : "prose";
+}
+
 export interface ProcessUploadInput {
-  path: string;
+  /** Storage path of an uploaded file. Omit when `pasteText` is used. */
+  path?: string;
+  /** Text typed or pasted by the author instead of a file. */
+  pasteText?: string;
+  /** Layout: prose (default), poetry or play. */
+  form?: string;
   filename: string;
   mime: string;
   sizeBytes: number;
@@ -20,9 +32,6 @@ export interface ProcessUploadResult {
 
 
 
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
 /**
  * Turns a stored original upload into a native TraceVerse edition:
@@ -31,15 +40,31 @@ function esc(s: string): string {
 export const processUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: ProcessUploadInput) => {
-    if (!input?.path) throw new Error("Missing upload path");
+    if (!input?.path && !input?.pasteText?.trim()) throw new Error("Add a file or paste your text");
     if (!input.title?.trim()) throw new Error("Missing title");
-    return input;
+    return { ...input, pasteText: input.pasteText?.slice(0, 2_000_000) };
   })
   .handler(async ({ data, context }): Promise<ProcessUploadResult> => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    if (!data.path.startsWith(`${userId}/`)) throw new Error("Forbidden");
+    // Pasted text is saved as a .txt original so every book keeps its source.
+    let sourcePath = data.path ?? "";
+    let sourceName = data.filename || "upload";
+    let sourceMime = data.mime || "";
+    let sourceSize = data.sizeBytes || 0;
+    if (data.pasteText?.trim()) {
+      sourcePath = `${userId}/${Date.now()}-pasted.txt`;
+      sourceName = "pasted-text.txt";
+      sourceMime = "text/plain";
+      const bytes = new TextEncoder().encode(data.pasteText);
+      sourceSize = bytes.length;
+      const { error: pErr } = await supabaseAdmin.storage
+        .from("book-uploads")
+        .upload(sourcePath, bytes, { contentType: "text/plain", upsert: true });
+      if (pErr) throw pErr;
+    }
+    if (!sourcePath.startsWith(`${userId}/`)) throw new Error("Forbidden");
 
     // Only Professional accounts can publish uploads.
     const { data: acct } = await supabase
@@ -57,10 +82,10 @@ export const processUpload = createServerFn({ method: "POST" })
       .from("uploads")
       .insert({
         user_id: userId,
-        path: data.path,
-        filename: data.filename,
-        mime: data.mime || "application/octet-stream",
-        size_bytes: data.sizeBytes,
+        path: sourcePath,
+        filename: sourceName,
+        mime: sourceMime || "application/octet-stream",
+        size_bytes: sourceSize,
         status: "processing",
       })
       .select("id")
@@ -95,7 +120,7 @@ export const processUpload = createServerFn({ method: "POST" })
 
     const { detectKind, extractUploadText } = await import("./extract.server");
     const bookId = `b-${crypto.randomUUID().slice(0, 12)}`;
-    const kindOfFile = detectKind(data.filename, data.mime);
+    const kindOfFile = detectKind(sourceName, sourceMime);
     const isTextual = kindOfFile !== "unsupported";
 
     const { error: bookErr } = await supabaseAdmin.from("books").insert({
@@ -120,8 +145,9 @@ export const processUpload = createServerFn({ method: "POST" })
       tags: [],
       audiobook: false,
       status: isTextual ? "processing" : "draft",
-      source_path: data.path,
-      source_kind: data.filename.split(".").pop()?.toLowerCase() ?? "bin",
+      source_path: sourcePath,
+      source_kind: sourceName.split(".").pop()?.toLowerCase() ?? "bin",
+      form: formForKind(data.form ?? "", data.kind),
     });
     if (bookErr) throw bookErr;
 
@@ -138,7 +164,7 @@ export const processUpload = createServerFn({ method: "POST" })
         user_id: userId,
         kind: "upload",
         title: "Upload needs attention",
-        body: `${data.filename}: ${message}`,
+        body: `${sourceName}: ${message}`,
         link: `/book/${bookId}`,
       });
     };
@@ -151,15 +177,15 @@ export const processUpload = createServerFn({ method: "POST" })
 
     const { data: file, error: dlErr } = await supabaseAdmin.storage
       .from("book-uploads")
-      .download(data.path);
+      .download(sourcePath);
     if (dlErr || !file) throw dlErr ?? new Error("Could not read the uploaded file");
 
     let text = "";
     try {
       const extracted = await extractUploadText(
         await file.arrayBuffer(),
-        data.filename,
-        data.mime,
+        sourceName,
+        sourceMime,
       );
       text = extracted.text;
     } catch (err) {
@@ -176,22 +202,25 @@ export const processUpload = createServerFn({ method: "POST" })
       return { bookId, chapters: 0, status: "failed", message };
     }
 
-    const { structureManuscript } = await import("./structure.server");
-    const chapters = structureManuscript(text, data.title.trim()).slice(0, 80);
+    const { structureByForm, renderSectionHtml, sectionText, chunkText } = await import("./book-form");
+    const form = formForKind(data.form ?? "", data.kind);
+    const chapters = structureByForm(text, data.title.trim(), form).slice(0, 300);
 
     const rows = chapters.map((c, i) => {
-      const words = c.paragraphs.join(" ").split(/\s+/).length;
+      // Poems keep line breaks inside one paragraph per stanza; other forms use one paragraph per block.
+      const paras = c.stanzas?.length ? c.stanzas.map((st) => st.join("\n")) : c.paragraphs.filter(Boolean);
+      const words = paras.join(" ").split(/\s+/).length;
       return {
         book_id: bookId,
         idx: i + 1,
         title: c.title,
         minutes: Math.max(1, Math.round(words / 220)),
         discussions: 0,
-        excerpt: (c.paragraphs[0] ?? "").slice(0, 240),
-        body_html: c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("\n"),
+        excerpt: (paras[0] ?? "").slice(0, 240),
+        body_html: renderSectionHtml(c, i + 1),
         blocks: [
           { type: "section", section: c.section },
-          ...c.paragraphs.map((p) => ({ type: "paragraph", text: p })),
+          ...paras.map((p) => ({ type: "paragraph", text: p })),
         ],
       };
     });
@@ -201,12 +230,31 @@ export const processUpload = createServerFn({ method: "POST" })
       if (chErr) throw chErr;
     }
 
+    // Knowledge base: keep the extracted text so Trace AI can answer questions about this book later.
+    try {
+      await supabaseAdmin.from("book_knowledge").delete().eq("book_id", bookId);
+      const knowledge = chapters.flatMap((c, i) =>
+        chunkText(sectionText(c)).map((content, k) => ({
+          book_id: bookId,
+          chapter_idx: i + 1,
+          chunk_idx: k,
+          heading: c.title,
+          content,
+        })),
+      );
+      for (let i = 0; i < knowledge.length; i += 200) {
+        await supabaseAdmin.from("book_knowledge").insert(knowledge.slice(i, i + 200));
+      }
+    } catch (err) {
+      console.error("[upload] knowledge store failed", err);
+    }
+
     await supabaseAdmin
       .from("books")
       .update({
         status: "draft",
         processing_error: null,
-        summary: (chapters[0]?.paragraphs[0] ?? "").slice(0, 400),
+        summary: (rows[0]?.excerpt ?? "").slice(0, 400),
       })
       .eq("id", bookId);
     await supabaseAdmin

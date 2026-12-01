@@ -277,6 +277,7 @@ function BookPage() {
               </div>
             ) : null}
             <TraceAIPanel
+              bookId={book.id}
               context={book.title}
               suggestions={[
                 "Explain this book",
