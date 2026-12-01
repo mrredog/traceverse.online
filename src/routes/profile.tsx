@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Flame, Clock, BookOpen, Bookmark, Users, LogOut, Briefcase } from "lucide-react";
+import { Award, Flame, Clock, BookOpen, Bookmark, Users, LogOut, Briefcase, Download, SunMoon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AvatarPicker } from "@/components/traceverse/AvatarPicker";
 import { BookCard } from "@/components/traceverse/BookCard";
 import { Shell } from "@/components/traceverse/Shell";
+import { ThemeToggle } from "@/components/traceverse/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -286,7 +287,38 @@ function ProfilePage() {
         </section>
       ) : null}
 
-      <section className="mt-8 px-4">
+      <section className="mt-8 grid gap-2 px-4">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5">
+          <SunMoon className="size-5 text-primary" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold">Appearance</p>
+            <p className="text-xs text-muted-foreground">Switch between black and white</p>
+          </div>
+          <ThemeToggle />
+        </div>
+        <button
+          type="button"
+          className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left"
+          onClick={async () => {
+            const evt = (window as unknown as { __tvInstall?: { prompt: () => Promise<void> } }).__tvInstall;
+            if (evt) {
+              await evt.prompt();
+            } else if (window.matchMedia("(display-mode: standalone)").matches) {
+              toast.message("TraceVerse is already installed on this device.");
+            } else {
+              toast.message("Open your browser menu and choose Add to Home Screen.");
+            }
+          }}
+        >
+          <Download className="size-5 text-primary" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold">Install TraceVerse</p>
+            <p className="text-xs text-muted-foreground">Add the app to your home screen</p>
+          </div>
+        </button>
+      </section>
+
+      <section className="mt-3 px-4">
         <Button
           variant="secondary"
           className="w-full rounded-2xl"

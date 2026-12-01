@@ -47,25 +47,25 @@
 :root {
   --radius: 1.4rem;
 
-  --background: oklch(0.14 0.01 290);
-  --foreground: oklch(0.97 0.004 290);
+  --background: #000000;
+  --foreground: #ffffff;
 
-  --surface: oklch(0.185 0.012 290);
-  --surface-2: oklch(0.23 0.014 290);
+  --surface: oklch(0.15 0.004 290);
+  --surface-2: oklch(0.21 0.006 290);
 
-  --card: oklch(0.185 0.012 290);
+  --card: oklch(0.15 0.004 290);
   --card-foreground: oklch(0.97 0.008 300);
-  --popover: oklch(0.195 0.013 290);
+  --popover: oklch(0.13 0.004 290);
   --popover-foreground: oklch(0.97 0.008 300);
 
   --primary: oklch(0.66 0.22 300);
   --primary-foreground: oklch(0.99 0.005 300);
 
-  --secondary: oklch(0.255 0.014 290);
+  --secondary: oklch(0.22 0.006 290);
   --secondary-foreground: oklch(0.95 0.01 300);
 
-  --muted: oklch(0.24 0.013 290);
-  --muted-foreground: oklch(0.72 0.015 290);
+  --muted: oklch(0.2 0.005 290);
+  --muted-foreground: oklch(0.72 0.01 290);
 
   --accent: oklch(0.8 0.14 75);
   --accent-foreground: oklch(0.15 0.03 300);
@@ -73,8 +73,8 @@
   --destructive: oklch(0.62 0.22 22);
   --destructive-foreground: oklch(0.98 0.005 300);
 
-  --border: oklch(0.99 0.005 290 / 9%);
-  --input: oklch(0.99 0.01 300 / 14%);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.66 0.22 300);
   --glow: oklch(0.66 0.22 300 / 30%);
 
@@ -85,39 +85,39 @@
   );
   --gradient-veil: radial-gradient(
     120% 90% at 50% -10%,
-    oklch(0.66 0.22 300 / 11%) 0%,
+    oklch(0.66 0.22 300 / 7%) 0%,
     transparent 65%
   );
-  --shadow-float: 0 24px 60px -20px oklch(0.05 0.02 300 / 85%);
+  --shadow-float: 0 24px 60px -20px #000;
   --shadow-glow: 0 8px 24px -10px var(--glow);
 }
 
-/* Light theme is intentionally a soft "paper" variant of the same system. */
+/* Light theme: pure white surfaces, near-black text, same purple accent. */
 .light {
-  --background: oklch(0.98 0.008 300);
-  --foreground: oklch(0.2 0.03 300);
-  --surface: oklch(1 0 0);
-  --surface-2: oklch(0.96 0.012 300);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 300);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 300);
-  --secondary: oklch(0.94 0.014 300);
-  --secondary-foreground: oklch(0.25 0.03 300);
-  --muted: oklch(0.95 0.012 300);
-  --muted-foreground: oklch(0.5 0.03 300);
-  --border: oklch(0.2 0.03 300 / 10%);
-  --input: oklch(0.2 0.03 300 / 14%);
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --surface: #ffffff;
+  --surface-2: oklch(0.965 0.003 290);
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --secondary: oklch(0.955 0.004 290);
+  --secondary-foreground: #171717;
+  --muted: oklch(0.96 0.003 290);
+  --muted-foreground: oklch(0.45 0.015 290);
+  --border: oklch(0 0 0 / 11%);
+  --input: oklch(0 0 0 / 14%);
   --primary: oklch(0.55 0.22 300);
   --accent: oklch(0.72 0.15 70);
   --ring: oklch(0.55 0.22 300);
-  --glow: oklch(0.55 0.22 300 / 22%);
+  --glow: oklch(0.55 0.22 300 / 20%);
   --gradient-veil: radial-gradient(
     120% 90% at 50% -10%,
-    oklch(0.66 0.22 300 / 9%) 0%,
+    oklch(0.66 0.22 300 / 6%) 0%,
     transparent 65%
   );
-  --shadow-float: 0 24px 60px -24px oklch(0.3 0.05 300 / 30%);
+  --shadow-float: 0 24px 60px -24px oklch(0 0 0 / 22%);
 }
 
 @layer base {

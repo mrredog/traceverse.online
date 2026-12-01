@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "The global social network for reading, publishing and discovering stories. Powered by Trace AI.",
       },
       { name: "author", content: "Trace Organization" },
-      { name: "theme-color", content: "#120c1c" },
+      { name: "theme-color", content: "#000000" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "TraceVerse" },

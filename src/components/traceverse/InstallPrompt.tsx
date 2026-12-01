@@ -56,6 +56,8 @@ export function InstallPrompt() {
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
+      // Kept on window so the Profile "Install app" row can reuse the same browser prompt.
+      (window as unknown as { __tvInstall?: BeforeInstallPromptEvent }).__tvInstall = e as BeforeInstallPromptEvent;
       setDeferred(e as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
