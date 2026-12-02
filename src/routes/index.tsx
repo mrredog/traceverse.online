@@ -1,11 +1,17 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Flame, Sparkles, Compass, ChevronRight, MessageCircle, Heart, Star } from "lucide-react";
+import { BookOpen, Flame, Sparkles, Compass, ChevronRight, Star } from "lucide-react";
 
 import { BookCard } from "@/components/traceverse/BookCard";
 import { BookCover } from "@/components/traceverse/BookCover";
 import { CommunityBanner } from "@/components/traceverse/CommunityBanner";
 import { Rail } from "@/components/traceverse/Rail";
 import { useMyLibrary } from "@/lib/use-my-library";
+import { PostList } from "@/components/traceverse/PostList";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { listMyCommunities } from "@/lib/annotations.functions";
+import { useAuth } from "@/hooks/useAuth";
 import { Shell } from "@/components/traceverse/Shell";
 import { HomeSkeleton } from "@/components/traceverse/Skeletons";
 import { TraceAIPanel } from "@/components/traceverse/TraceAI";
@@ -34,6 +40,62 @@ export const Route = createFileRoute("/")({
   pendingComponent: HomeSkeleton,
   component: HomePage,
 });
+
+function HomeFeed({ feed }: { feed: import("@/data/traceverse").FeedPost[] }) {
+  const { user } = useAuth();
+  const mine = useServerFn(listMyCommunities);
+  const [tab, setTab] = useState<"latest" | "trending" | "quotes" | "mine">("latest");
+  const comms = useQuery({ queryKey: ["my-communities"], queryFn: () => mine(), enabled: Boolean(user) });
+  const myIds = new Set((comms.data ?? []).map((c) => c.id));
+  const shown =
+    tab === "trending"
+      ? [...feed].sort((a, b) => b.likes + b.comments * 2 - (a.likes + a.comments * 2))
+      : tab === "quotes"
+        ? feed.filter((p) => p.kind === "quote")
+        : tab === "mine"
+          ? feed.filter((p) => p.communityId && myIds.has(p.communityId))
+          : feed;
+  const tabs = [
+    ["latest", "Latest"],
+    ["trending", "Trending"],
+    ["quotes", "Quotes"],
+    ...(user ? [["mine", "My communities"]] : []),
+  ] as const;
+  return (
+    <>
+      <div role="tablist" className="no-scrollbar mb-3 flex gap-2 overflow-x-auto px-4 lg:px-0">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k as typeof tab)}
+            className={
+              "h-9 shrink-0 rounded-full px-4 text-xs font-medium transition-colors " +
+              (tab === k ? "trace-gradient text-primary-foreground" : "bg-secondary/60 text-muted-foreground")
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="space-y-3 px-4 lg:grid lg:grid-cols-2 lg:space-y-0 lg:gap-4 lg:px-0">
+        {shown.length ? (
+          <PostList posts={shown} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {tab === "mine"
+              ? "Join a community and its posts will appear here."
+              : tab === "quotes"
+                ? "No quotes yet. Select a passage while reading and post it to a community."
+                : "Nothing here yet."}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
 
 function HomePage() {
   const { books, authors, communities, feed } = useCatalogue();
@@ -169,54 +231,7 @@ function HomePage() {
             </div>
             <Flame className="size-4 text-accent" />
           </div>
-          <div className="space-y-3 px-4 lg:grid lg:grid-cols-2 lg:space-y-0 lg:gap-4 lg:px-0">
-            {feed.map((p) => (
-              <article key={p.id} className="glass rounded-3xl p-4">
-                <div className="flex items-center gap-3">
-                  <span
-                    className="grid size-9 place-items-center rounded-full text-xs font-semibold text-foreground"
-                    style={{
-                      backgroundImage: `linear-gradient(140deg, oklch(0.6 0.2 ${p.hue}), oklch(0.3 0.1 ${p.hue + 30}))`,
-                    }}
-                  >
-                    {p.author.slice(0, 1)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{p.author}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {p.handle} · {p.time}
-                      {p.bookTitle ? ` · ${p.bookTitle}` : ""}
-                    </p>
-                  </div>
-                  <span className="ml-auto rounded-full bg-secondary/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {p.kind}
-                  </span>
-                </div>
-                <p
-                  className={
-                    p.spoiler
-                      ? "mt-3 rounded-2xl bg-secondary/40 p-3 text-sm blur-[5px] transition select-none hover:blur-none"
-                      : "mt-3 text-sm leading-relaxed text-foreground/90"
-                  }
-                >
-                  {p.body}
-                </p>
-                {p.spoiler ? (
-                  <p className="mt-1 text-[11px] text-accent">
-                    Spoiler up to Chapter 8 · tap to reveal
-                  </p>
-                ) : null}
-                <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Heart className="size-3.5" /> {formatCount(p.likes)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MessageCircle className="size-3.5" /> {formatCount(p.comments)}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
+          <HomeFeed feed={feed} />
         </section>
 
         <Rail title="Recently published" subtitle="Fresh from the Import Studio">

@@ -140,5 +140,6 @@ export function mapPost(row: PostRow): FeedPost {
     likes: row.likes,
     comments: row.comments,
     ...(row.spoiler ? { spoiler: true } : {}),
+    ...(row.community_id ? { communityId: row.community_id } : {}),
   };
 }

@@ -109,6 +109,7 @@ export interface FeedPost {
   likes: number;
   comments: number;
   spoiler?: boolean;
+  communityId?: string;
 }
 
 const chapter = (

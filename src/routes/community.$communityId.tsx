@@ -1,11 +1,12 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, Heart, MessageCircle, Users } from "lucide-react";
+import { Camera, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { CommunityBanner } from "@/components/traceverse/CommunityBanner";
+import { PostList } from "@/components/traceverse/PostList";
 import { Shell } from "@/components/traceverse/Shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -229,28 +230,7 @@ function CommunityPage() {
                 No discussions yet — be the first to leave a trace.
               </p>
             ) : null}
-            {feed.map((p) => (
-              <article key={p.id} className="glass rounded-3xl p-4">
-                <p className="text-sm font-semibold">{p.author}</p>
-                <p
-                  className={
-                    p.spoiler
-                      ? "mt-2 rounded-2xl bg-secondary/40 p-3 text-sm blur-[5px] transition select-none hover:blur-none"
-                      : "mt-2 text-sm text-foreground/90"
-                  }
-                >
-                  {p.body}
-                </p>
-                <div className="mt-3 flex gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Heart className="size-3.5" /> {formatCount(p.likes)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MessageCircle className="size-3.5" /> {formatCount(p.comments)}
-                  </span>
-                </div>
-              </article>
-            ))}
+            <PostList posts={feed} />
           </TabsContent>
 
           <TabsContent value="chapters" className="mt-4 space-y-2">

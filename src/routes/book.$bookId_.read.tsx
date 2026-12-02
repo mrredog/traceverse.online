@@ -1,5 +1,7 @@
 import { createFileRoute, Link, notFound, type ErrorComponentProps } from "@tanstack/react-router";
 import {
+  Bookmark,
+  NotebookPen,
   ChevronLeft,
   ChevronRight,
   List,
@@ -16,6 +18,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import {
+  AnnotationsSheet,
+  markParagraph,
+  NoteSheet,
+  QuotePostSheet,
+  SelectionActions,
+  shareQuote,
+  useAnnotations,
+} from "@/components/traceverse/ReaderTools";
 import { TraceAIPanel } from "@/components/traceverse/TraceAI";
 import { Button } from "@/components/ui/button";
 import { formatCount, type Book } from "@/data/traceverse";
@@ -278,6 +289,10 @@ function ReaderPage() {
 
   // Pick up where the signed-in reader stopped, and keep their place saved.
   const { user } = useAuth();
+  const ann = useAnnotations(book.id, user?.id);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [noteQuote, setNoteQuote] = useState<string | null>(null);
+  const [quoteFor, setQuoteFor] = useState<string | null>(null);
   const fetchState = useServerFn(getBookLibraryState);
   const saveProgress = useServerFn(saveReadingProgress);
   const libState = useQuery({
@@ -339,6 +354,47 @@ function ReaderPage() {
     return () => window.clearTimeout(t);
   }, [page, user, book.id, total, current, saveProgress]);
 
+  const bookmarkHere = ann.items.find((a) => a.kind === "bookmark" && a.paraIdx === page);
+  const toggleBookmark = () => {
+    if (!user) {
+      toast.message("Sign in to bookmark pages", {
+        action: { label: "Sign in", onClick: () => (window.location.href = "/auth") },
+      });
+      return;
+    }
+    if (!current) return;
+    if (bookmarkHere) {
+      ann.remove.mutate(bookmarkHere.id);
+      toast.success("Bookmark removed");
+    } else {
+      ann.add.mutate({
+        bookId: book.id,
+        chapterIdx: current.chapterNumber,
+        paraIdx: page,
+        kind: "bookmark",
+        quote: `${current.label}: ${current.chapterTitle}`,
+      });
+      toast.success("Page bookmarked");
+    }
+  };
+  const clearSelection = () => {
+    setSelected("");
+    window.getSelection()?.removeAllRanges();
+  };
+  const jumpTo = (a: { kind: string; chapterIdx: number; paraIdx: number; quote: string }) => {
+    let target = -1;
+    if (a.kind === "bookmark") target = a.paraIdx;
+    else
+      target = pages.findIndex(
+        (p) => p.chapterNumber === a.chapterIdx && p.paragraphs.some((par) => par.includes(a.quote)),
+      );
+    if (target < 0) target = pages.findIndex((p) => p.chapterNumber === a.chapterIdx);
+    if (target >= 0) {
+      go(target);
+      setNotesOpen(false);
+    }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") setPage((p) => Math.min(total - 1, p + 1));
@@ -370,6 +426,23 @@ function ReaderPage() {
             <p className="truncate font-display text-sm font-semibold">{book.title}</p>
             <p className="truncate text-[11px] opacity-60">by {author.name}</p>
           </div>
+          <button
+            type="button"
+            aria-label={bookmarkHere ? "Remove bookmark" : "Bookmark this page"}
+            aria-pressed={Boolean(bookmarkHere)}
+            onClick={toggleBookmark}
+            className="grid size-9 place-items-center rounded-xl bg-secondary/60"
+          >
+            <Bookmark className={cn("size-4", bookmarkHere && "fill-current text-primary")} />
+          </button>
+          <button
+            type="button"
+            aria-label="My notes"
+            onClick={() => setNotesOpen(true)}
+            className="grid size-9 place-items-center rounded-xl bg-secondary/60"
+          >
+            <NotebookPen className="size-4" />
+          </button>
           <button
             type="button"
             aria-label="Chapters"
@@ -506,7 +579,10 @@ function ReaderPage() {
                       : i > 0 && "indent-6",
                   )}
                 >
-                  {p}
+                  {markParagraph(
+                    p,
+                    ann.items.filter((a) => a.chapterIdx === current.chapterNumber),
+                  )}
                 </p>
               ))}
             </div>
@@ -550,6 +626,24 @@ function ReaderPage() {
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 5.5rem)" }}
         >
           <div className="glass flex items-center gap-1 rounded-full p-1 shadow-float">
+            <SelectionActions
+              userId={user?.id}
+              busy={ann.add.isPending}
+              onHighlight={() => {
+                ann.add.mutate({
+                  bookId: book.id,
+                  chapterIdx: current?.chapterNumber ?? 1,
+                  paraIdx: page,
+                  kind: "highlight",
+                  quote: selected,
+                });
+                toast.success("Highlighted");
+                clearSelection();
+              }}
+              onNote={() => setNoteQuote(selected)}
+              onQuote={() => setQuoteFor(selected)}
+              onShare={() => void shareQuote(selected, book.title, author.name)}
+            />
             <TraceAIPanel
               bookId={book.id}
               task="explain"
@@ -573,6 +667,49 @@ function ReaderPage() {
           </div>
         </div>
       ) : null}
+
+      <NoteSheet
+        quote={noteQuote}
+        saving={ann.add.isPending}
+        onClose={() => setNoteQuote(null)}
+        onSave={(note) => {
+          ann.add.mutate({
+            bookId: book.id,
+            chapterIdx: current?.chapterNumber ?? 1,
+            paraIdx: page,
+            kind: "note",
+            quote: noteQuote ?? "",
+            note,
+          });
+          toast.success("Note saved");
+          setNoteQuote(null);
+          clearSelection();
+        }}
+      />
+      <QuotePostSheet
+        quote={quoteFor}
+        bookId={book.id}
+        preferredCommunityId={book.communityId}
+        onClose={() => {
+          setQuoteFor(null);
+          clearSelection();
+        }}
+      />
+      <AnnotationsSheet
+        open={notesOpen}
+        onOpenChange={setNotesOpen}
+        items={ann.items}
+        userId={user?.id}
+        onJump={jumpTo}
+        onRemove={(id) => ann.remove.mutate(id)}
+        onEditNote={(id, note) => ann.update.mutate({ id, note })}
+        onQuote={(q) => {
+          setNotesOpen(false);
+          setQuoteFor(q);
+        }}
+        bookTitle={book.title}
+        authorName={author.name}
+      />
 
       {/* Bottom actions */}
       <div

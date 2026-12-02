@@ -16,6 +16,61 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { catalogueQueryOptions, useCatalogue } from "@/lib/catalogue-query";
 import { becomeProfessional, getMyDashboard, updateMyProfile } from "@/lib/profile.functions";
+import { getMyCreatorStats } from "@/lib/creator-stats.functions";
+
+/** Per-book numbers for creators. Only shown to Professional accounts. */
+function CreatorStats() {
+  const load = useServerFn(getMyCreatorStats);
+  const q = useQuery({ queryKey: ["creator-stats"], queryFn: () => load() });
+  const rows = q.data ?? [];
+  return (
+    <section className="mt-8 px-4">
+      <h2 className="mb-3 font-display text-lg font-semibold">Your publications</h2>
+      {q.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading your numbers…</p>
+      ) : q.isError ? (
+        <p className="text-sm text-destructive">Could not load your numbers. Try again soon.</p>
+      ) : rows.length === 0 ? (
+        <div className="glass rounded-3xl p-5 text-sm text-muted-foreground">
+          Your first story starts here.{" "}
+          <Link to="/create" className="font-semibold text-primary underline">
+            Upload a book
+          </Link>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {rows.map((b) => (
+            <li key={b.id} className="glass rounded-3xl p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Link to="/book/$bookId" params={{ bookId: b.id }} className="truncate font-display text-base font-semibold">
+                  {b.title}
+                </Link>
+                <span className="shrink-0 rounded-full bg-secondary/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  {b.status}
+                </span>
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
+                {[
+                  ["Readers", b.started],
+                  ["Finished", b.finished],
+                  ["Completion", `${b.completionRate}%`],
+                  ["Followers", b.followers],
+                  ["Saves", b.saves],
+                  ["Highlights", b.highlights],
+                ].map(([k, v]) => (
+                  <div key={k as string} className="rounded-2xl bg-secondary/40 py-2">
+                    <dd className="text-base font-semibold">{v}</dd>
+                    <dt className="text-[10px] text-muted-foreground">{k}</dt>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -265,6 +320,8 @@ function ProfilePage() {
           </p>
         )}
       </section>
+
+      {profile?.accountType === "professional" ? <CreatorStats /> : null}
 
       {profile?.accountType !== "professional" ? (
         <section className="mt-8 px-4">

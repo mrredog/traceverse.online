@@ -250,6 +250,69 @@ export type Database = {
           },
         ]
       }
+      book_annotations: {
+        Row: {
+          book_id: string
+          chapter_idx: number
+          color: string
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          para_idx: number
+          quote: string
+          user_id: string
+        }
+        Insert: {
+          book_id: string
+          chapter_idx: number
+          color?: string
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string
+          para_idx?: number
+          quote?: string
+          user_id: string
+        }
+        Update: {
+          book_id?: string
+          chapter_idx?: number
+          color?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          para_idx?: number
+          quote?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      post_reports: {
+        Row: {
+          created_at: string
+          id: string
+          post_id: string
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          post_id: string
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          post_id?: string
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       book_knowledge: {
         Row: {
           book_id: string
@@ -333,6 +396,7 @@ export type Database = {
           created_at: string
           hidden: boolean
           id: string
+          parent_id: string | null
           post_id: string
           user_id: string
         }
@@ -341,6 +405,7 @@ export type Database = {
           created_at?: string
           hidden?: boolean
           id?: string
+          parent_id?: string | null
           post_id: string
           user_id: string
         }
@@ -349,6 +414,7 @@ export type Database = {
           created_at?: string
           hidden?: boolean
           id?: string
+          parent_id?: string | null
           post_id?: string
           user_id?: string
         }
